@@ -298,7 +298,7 @@ type NodePools struct {
 	NodeSize         string                  `json:"nodeSize" yaml:"NodeSize"`
 	AvailabilityZone string                  `json:"availabilityZone,omitempty" yaml:"AvailabilityZone,omitempty"`
 	UpgradeStrategy  NodePoolUpgradeStrategy `json:"upgradeStrategy" yaml:"UpgradeStrategy"`
-	// SecurityUpdatesOnJoin is omitted when empty: the server then defaults to OFF on create and keeps the stored value on update.
+	// SecurityUpdatesOnJoin is omitted when empty: the server then defaults to INSTALL_AND_REBOOT on create and keeps the stored value on update.
 	SecurityUpdatesOnJoin NodePoolSecurityUpdatesOnJoin `json:"securityUpdatesOnJoin,omitempty" yaml:"SecurityUpdatesOnJoin,omitempty"`
 	EnableNodeReboots     bool                          `json:"enableNodeReboots,omitempty" yaml:"EnableNodeReboots,omitempty"`
 	// NodeRebootStrategy only has an effect when EnableNodeReboots is true.
@@ -372,13 +372,13 @@ func ParseNodePoolUpgradeStrategy(s string) (NodePoolUpgradeStrategy, error) {
 type NodePoolSecurityUpdatesOnJoin string
 
 const (
-	// NodePoolSecurityUpdatesOnJoinOff installs no OS package updates during node bring-up. This is the default.
+	// NodePoolSecurityUpdatesOnJoinOff installs no OS package updates during node bring-up.
 	NodePoolSecurityUpdatesOnJoinOff NodePoolSecurityUpdatesOnJoin = "OFF"
 	// NodePoolSecurityUpdatesOnJoinInstall installs only the OS security updates during node bring-up,
 	// before the node joins the cluster.
 	NodePoolSecurityUpdatesOnJoinInstall NodePoolSecurityUpdatesOnJoin = "INSTALL"
 	// NodePoolSecurityUpdatesOnJoinInstallAndReboot installs only the OS security updates during node bring-up and,
-	// if required, reboots the node before it joins the cluster.
+	// if required, reboots the node before it joins the cluster. This is the default for new node pools.
 	NodePoolSecurityUpdatesOnJoinInstallAndReboot NodePoolSecurityUpdatesOnJoin = "INSTALL_AND_REBOOT"
 	// NodePoolSecurityUpdatesOnJoinUpgrade installs all pending OS package updates during node bring-up,
 	// including non-security updates, before the node joins the cluster.
@@ -501,7 +501,7 @@ type CreateNodePool struct {
 	// SecurityUpdatesOnJoin controls which OS package updates a new node installs during bring-up,
 	// before it joins the cluster (the *_AND_REBOOT values also reboot first if required).
 	// Applies to the first join only, not to upgrades of existing nodes.
-	// Omitted when empty: the server then defaults to OFF on create and keeps the stored value on update.
+	// Omitted when empty: the server then defaults to INSTALL_AND_REBOOT on create and keeps the stored value on update.
 	SecurityUpdatesOnJoin NodePoolSecurityUpdatesOnJoin `json:"securityUpdatesOnJoin,omitempty" yaml:"SecurityUpdatesOnJoin,omitempty"`
 	BootDiskSource        NodePoolBootDiskSource        `json:"bootDiskSource,omitempty" yaml:"BootDiskSource,omitempty"`
 	VolumeSize            *int                          `json:"volumeSize,omitempty" yaml:"VolumeSize,omitempty"`
