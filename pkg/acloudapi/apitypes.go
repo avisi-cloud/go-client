@@ -298,8 +298,12 @@ type NodePools struct {
 	NodeSize         string                  `json:"nodeSize" yaml:"NodeSize"`
 	AvailabilityZone string                  `json:"availabilityZone,omitempty" yaml:"AvailabilityZone,omitempty"`
 	UpgradeStrategy  NodePoolUpgradeStrategy `json:"upgradeStrategy" yaml:"UpgradeStrategy"`
-	// SecurityUpdatesOnJoin is omitted when empty: the server then defaults to OFF on create and keeps the stored value on update.
+	// SecurityUpdatesOnJoin is omitted when empty: the server then defaults to INSTALL_AND_REBOOT on create and keeps the stored value on update.
 	SecurityUpdatesOnJoin NodePoolSecurityUpdatesOnJoin `json:"securityUpdatesOnJoin,omitempty" yaml:"SecurityUpdatesOnJoin,omitempty"`
+	EnableNodeReboots     bool                          `json:"enableNodeReboots,omitempty" yaml:"EnableNodeReboots,omitempty"`
+	// NodeRebootStrategy only has an effect when EnableNodeReboots is true.
+	// Omitted when empty: the server then defaults to KURED.
+	NodeRebootStrategy NodePoolRebootStrategy `json:"nodeRebootStrategy,omitempty" yaml:"NodeRebootStrategy,omitempty"`
 }
 
 // NodePool represents a pool of nodes in a cluster.
@@ -315,6 +319,8 @@ type NodePool struct {
 	NodeAutoReplacement bool                    `json:"enableNodeAutoReplacement" yaml:"EnableNodeAutoReplacement"`
 	EnableNodeReboots   bool                    `json:"enableNodeReboots" yaml:"EnableNodeReboots"`
 	UpgradeStrategy     NodePoolUpgradeStrategy `json:"upgradeStrategy" yaml:"UpgradeStrategy"`
+	// NodeRebootStrategy only has an effect when EnableNodeReboots is true. Empty when the server does not return it.
+	NodeRebootStrategy NodePoolRebootStrategy `json:"nodeRebootStrategy" yaml:"NodeRebootStrategy"`
 	// SecurityUpdatesOnJoin controls which OS package updates a new node installs during bring-up,
 	// before it joins the cluster. Applies to the first join only, not to upgrades of existing nodes.
 	SecurityUpdatesOnJoin NodePoolSecurityUpdatesOnJoin `json:"securityUpdatesOnJoin" yaml:"SecurityUpdatesOnJoin"`
@@ -366,13 +372,13 @@ func ParseNodePoolUpgradeStrategy(s string) (NodePoolUpgradeStrategy, error) {
 type NodePoolSecurityUpdatesOnJoin string
 
 const (
-	// NodePoolSecurityUpdatesOnJoinOff installs no OS package updates during node bring-up. This is the default.
+	// NodePoolSecurityUpdatesOnJoinOff installs no OS package updates during node bring-up.
 	NodePoolSecurityUpdatesOnJoinOff NodePoolSecurityUpdatesOnJoin = "OFF"
 	// NodePoolSecurityUpdatesOnJoinInstall installs only the OS security updates during node bring-up,
 	// before the node joins the cluster.
 	NodePoolSecurityUpdatesOnJoinInstall NodePoolSecurityUpdatesOnJoin = "INSTALL"
 	// NodePoolSecurityUpdatesOnJoinInstallAndReboot installs only the OS security updates during node bring-up and,
-	// if required, reboots the node before it joins the cluster.
+	// if required, reboots the node before it joins the cluster. This is the default for new node pools.
 	NodePoolSecurityUpdatesOnJoinInstallAndReboot NodePoolSecurityUpdatesOnJoin = "INSTALL_AND_REBOOT"
 	// NodePoolSecurityUpdatesOnJoinUpgrade installs all pending OS package updates during node bring-up,
 	// including non-security updates, before the node joins the cluster.
@@ -397,6 +403,33 @@ func ParseNodePoolSecurityUpdatesOnJoin(s string) (NodePoolSecurityUpdatesOnJoin
 		}
 	}
 	return "", fmt.Errorf("unsupported security updates on join value: %s", s)
+}
+
+// NodePoolRebootStrategy represents how nodes that need a reboot are handled when automatic node reboots
+// are enabled for the node pool.
+type NodePoolRebootStrategy string
+
+const (
+	// NodePoolRebootStrategyKured drains the node and reboots it in place. This is the default.
+	NodePoolRebootStrategyKured NodePoolRebootStrategy = "KURED"
+	// NodePoolRebootStrategyReplace adds a new node first, then drains and deletes the old one, inside the windows
+	// of the cluster's reboot maintenance schedule. The server rejects it for a cluster without a reboot maintenance
+	// schedule, a Bring Your Own Node cluster, and a cluster version that is too old.
+	NodePoolRebootStrategyReplace NodePoolRebootStrategy = "REPLACE"
+)
+
+var AllNodePoolRebootStrategies = []NodePoolRebootStrategy{
+	NodePoolRebootStrategyKured,
+	NodePoolRebootStrategyReplace,
+}
+
+func ParseNodePoolRebootStrategy(s string) (NodePoolRebootStrategy, error) {
+	for _, strategy := range AllNodePoolRebootStrategies {
+		if string(strategy) == s {
+			return strategy, nil
+		}
+	}
+	return "", fmt.Errorf("unsupported node reboot strategy: %s", s)
 }
 
 // NodePoolBootDiskSource represents what the nodes of a node pool boot from. Only supported on OpenStack.
@@ -462,10 +495,13 @@ type CreateNodePool struct {
 	NodeAutoReplacement bool                    `json:"enableNodeAutoReplacement" yaml:"EnableNodeAutoReplacement"`
 	EnableNodeReboots   bool                    `json:"enableNodeReboots" yaml:"EnableNodeReboots"`
 	UpgradeStrategy     NodePoolUpgradeStrategy `json:"upgradeStrategy,omitempty" yaml:"UpgradeStrategy"`
+	// NodeRebootStrategy only has an effect when EnableNodeReboots is true.
+	// Omitted when empty: the server then defaults to KURED on create and keeps the stored value on update.
+	NodeRebootStrategy NodePoolRebootStrategy `json:"nodeRebootStrategy,omitempty" yaml:"NodeRebootStrategy,omitempty"`
 	// SecurityUpdatesOnJoin controls which OS package updates a new node installs during bring-up,
 	// before it joins the cluster (the *_AND_REBOOT values also reboot first if required).
 	// Applies to the first join only, not to upgrades of existing nodes.
-	// Omitted when empty: the server then defaults to OFF on create and keeps the stored value on update.
+	// Omitted when empty: the server then defaults to INSTALL_AND_REBOOT on create and keeps the stored value on update.
 	SecurityUpdatesOnJoin NodePoolSecurityUpdatesOnJoin `json:"securityUpdatesOnJoin,omitempty" yaml:"SecurityUpdatesOnJoin,omitempty"`
 	BootDiskSource        NodePoolBootDiskSource        `json:"bootDiskSource,omitempty" yaml:"BootDiskSource,omitempty"`
 	VolumeSize            *int                          `json:"volumeSize,omitempty" yaml:"VolumeSize,omitempty"`
